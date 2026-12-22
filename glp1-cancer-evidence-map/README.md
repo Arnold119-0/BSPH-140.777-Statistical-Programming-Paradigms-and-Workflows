@@ -12,14 +12,18 @@ Old BAAAY
 - Beatrice Okrah
 - Ruhe (Arnold) Li
 
-## Purpose
+## Explore the evidence map
 
-We are building a Shiny dashboard to help researchers explore the published literature on GLP-1 receptor agonists and cancer. Users will be able to filter PubMed articles by cancer type, publication year, and journal, then open the papers behind each count. The map will show which cancer types have received the most research attention; it will not assess whether these medications increase or decrease cancer risk.
+The [Shiny dashboard](https://alex-lee.shinyapps.io/shiny-app/) filters PubMed records by cancer site, year and journal. Select a record to find the underlying paper. The counts describe research activity and cannot determine whether GLP-1 receptor agonists change cancer risk.
 
-## Product link
+## Run locally
 
-TBD
+Start R in this project directory. Install the packages once, then launch the dashboard with the bundled publication data.
 
-## How to reproduce the work
+```r
+install.packages(c("shiny", "bslib", "dplyr", "tidyr", "stringr", "plotly", "DT",
+                   "htmlwidgets", "jsonlite", "stringi", "tibble"))
+shiny::runApp("shiny-app")
+```
 
-TBD
+The [data pipeline](pubmed-pipeline-v2/README.md) describes the PubMed query and processing steps. See the [group report](final-project-writeup.qmd) for methods, individual contributions and limitations.
