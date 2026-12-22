@@ -1,0 +1,201 @@
+---
+title: "Lab Assignment 05"
+subtitle: "Statistical Programming Paradigms and Workflows (BSPH 140.777)"
+author: "Ruhe Li"
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    geometry:
+      - margin=0.8in
+    fontsize: 11pt
+    linestretch: 1.05
+    colorlinks: false
+    toc: false
+header-includes:
+  - |
+    \usepackage{etoolbox}
+    \usepackage{needspace}
+    \BeforeBeginEnvironment{Shaded}{\par\noindent\begin{minipage}{\linewidth}}
+    \AfterEndEnvironment{Shaded}{\end{minipage}}
+engine: knitr
+execute:
+  echo: true
+  warning: false
+---
+
+
+q1a 
+Because the line could give value that above or below zero. 
+
+q1b
+```{r}
+dat <- palmerpenguins::penguins
+dat$female <- as.integer(dat$sex == "female")
+
+fit <- lm(female ~ body_mass_g + flipper_length_mm, data = dat)
+range(fitted(fit))
+```
+
+q1c
+Because male and female represent by 0 and 1, under some combination it will exceed 0 or 1. 
+
+q1d 
+linear regression is an apporpriate model because bill length is a continous measurment. Predicting the gender belongs to classfication. 
+
+q2a
+```{r}
+library(ggplot2)
+plot_data <- tidyr::drop_na(palmerpenguins::penguins, sex, species,
+                            body_mass_g, flipper_length_mm)
+
+ggplot(plot_data, aes(x = flipper_length_mm, y = body_mass_g,
+                      colour = species, shape = sex)) +
+  geom_point(size = 2.5, alpha = 0.8) +
+  scale_colour_manual(values = c(Adelie = "#0072B2", Chinstrap = "#CC79A7",
+                                 Gentoo = "#D55E00")) +
+  labs(x = "Flipper length (mm)", y = "Body mass (g)",
+       colour = "Species", shape = "Sex") +
+  theme_minimal()
+```
+
+Yes, genntoo tends to concentrate at the top right corner without overlapping with other species. Female and male overlap acorss all three species, so linear model would not work well. 
+
+q2b 
+```{r}
+library(palmerpenguins)
+
+dat <- tidyr::drop_na(penguins, sex, body_mass_g, flipper_length_mm)
+dat$female <- as.integer(dat$sex == "female")
+
+fit <- glm(female ~ body_mass_g + flipper_length_mm,
+           data = dat, family = binomial())
+prob_female <- predict(fit, type = "response")
+
+predicted_sex <- ifelse(prob_female >= 0.5, "female", "male")
+
+correct <- predicted_sex == dat$sex
+sum(correct)         
+length(correct)     
+100 * mean(correct)  
+```
+
+Align with my expectation. males tends to be heavier so more male above 0.5 line 
+
+q2c 
+The model got 67.9% accuracy because body mass and flipper length give some clues about sex, but males and females overlap in size. 
+
+q2d 
+```{r}
+fit_species <- glm(female ~ body_mass_g + flipper_length_mm + species,
+                   data = dat, family = binomial())
+
+prob_female <- predict(fit_species, type = "response")
+predicted_sex <- ifelse(prob_female >= 0.5, "female", "male")
+
+correct <- predicted_sex == dat$sex
+sum(correct)                
+round(100 * mean(correct), 1) 
+```
+
+Adding species improved accuracy by 18.6 percentage points. Gentoo penguins tend to be larger than Adélie penguins, so the same body mass can be relatively low for a Gentoo and relatively high for an Adélie. Including species helps the model interpret each penguin’s size relative to others of its own species.
+
+q3a
+Heavier penguin has a higher predicted probability of being Gentoo because the logistic funciton limit any number to (0,1). 
+
+The boundary would be a line with downward slope 
+q3b 
+```{r}
+library(palmerpenguins)
+library(ggplot2)
+
+# Keep penguins with both measurements and a known species
+df <- tidyr::drop_na(penguins, species, flipper_length_mm, body_mass_g)
+df$group <- ifelse(df$species == "Gentoo", "Gentoo", "Other")
+
+# Make a grid of flipper lengths and body masses for the background
+grid <- expand.grid(
+  flipper_length_mm = seq(min(df$flipper_length_mm), max(df$flipper_length_mm),
+                          length.out = 200),
+  body_mass_g = seq(min(df$body_mass_g), max(df$body_mass_g),
+                    length.out = 200)
+)
+
+# plogis() turns the Q3(b) model score into a probability
+grid$prob <- with(grid, plogis(-133 + 0.55 * flipper_length_mm + 0.0042 * body_mass_g))
+
+ggplot(grid, aes(flipper_length_mm, body_mass_g)) +
+  geom_raster(aes(fill = prob)) +
+  geom_point(data = df, aes(shape = group), size = 1.7, alpha = 0.65) +
+  geom_contour(aes(z = prob), breaks = 0.5, colour = "black", linewidth = 1) +
+  scale_fill_gradient2(low = "#e7b39a", mid = "white", high = "#67a9cf",
+                       midpoint = 0.5, limits = c(0, 1)) +
+  scale_shape_manual(values = c(Gentoo = 17, Other = 1)) +
+  labs(x = "Flipper length (mm)", y = "Body mass (g)",
+       fill = "P(Gentoo)", shape = "Observed group") +
+  theme_minimal()
+```
+
+Yes, a line with downward slope 
+
+q3c
+The sigmoid gives a probability of 0.5 exactly when its input is 0. So every point along that line has a 50% predicted probability of being Gentoo.
+
+q4a
+Expected=65% Expected AUROC: 0.5 
+
+q4b
+```{r}
+library(palmerpenguins)
+
+eval_data <- tidyr::drop_na(penguins, species, flipper_length_mm, body_mass_g)
+truth <- factor(ifelse(eval_data$species == "Gentoo", "Gentoo", "Other"),
+                levels = c("Gentoo", "Other"))
+
+prob_gentoo <- rep(plogis(-10), length(truth))
+predicted <- ifelse(prob_gentoo >= 0.5, "Gentoo", "Other")
+
+
+mean(predicted == truth)                                
+yardstick::roc_auc_vec(truth, prob_gentoo, event_level = "first")  
+```
+
+yes 
+
+q4c 
+Accuracy is misleading because the model predicts non-Gentoo for every penguin. It gets 64.04% accuracy simply by guessing the more common class, while identifying zero Gentoo penguins. If only 1% were Gentoo, its accuracy would rise to 99%, even though it would still miss every Gentoo.
+
+q4d 
+```{r}
+library(palmerpenguins)
+library(tidyverse)
+library(yardstick)
+
+scores <- penguins |>
+  drop_na(species, flipper_length_mm, body_mass_g) |>
+  mutate(
+    truth = factor(if_else(species == "Gentoo", "Gentoo", "Other"),
+                   levels = c("Gentoo", "Other")),
+    constant = plogis(-10),
+    gentoo = plogis(-133 + 0.55 * flipper_length_mm + 0.0043 * body_mass_g)
+  ) |>
+  pivot_longer(c(constant, gentoo), names_to = "model", values_to = "prob") |>
+  group_by(model)
+
+roc_auc(scores, truth, prob, event_level = "first")
+
+curves <- roc_curve(scores, truth, prob, event_level = "first")
+
+ggplot(curves, aes(x = 1 - specificity, y = sensitivity,
+                   colour = model, linetype = model)) +
+  geom_path(linewidth = 1.1) +
+  scale_colour_manual(values = c(constant = "grey40", gentoo = "#0072B2")) +
+  scale_linetype_manual(values = c(constant = "dashed", gentoo = "solid")) +
+  coord_equal() +
+  labs(x = "False positive rate (1 − specificity)",
+       y = "True positive rate (sensitivity)",
+       colour = "Model", linetype = "Model") +
+  theme_minimal()
+```
+
+q3a model perform better becaause it has a constant 0.5 of ROC. In Q4d this value is 0.998, the model identifies most Gentoo penguins while producing few false positives. 

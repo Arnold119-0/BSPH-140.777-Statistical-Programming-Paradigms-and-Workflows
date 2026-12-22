@@ -1,0 +1,185 @@
+---
+title: "Lab Assignment 06"
+subtitle: "Statistical Programming Paradigms and Workflows (BSPH 140.777)"
+author: "Ruhe Li"
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    geometry:
+      - margin=0.8in
+    fontsize: 11pt
+    linestretch: 1.05
+    colorlinks: false
+    toc: false
+header-includes:
+  - |
+    \usepackage{etoolbox}
+    \usepackage{needspace}
+    \BeforeBeginEnvironment{Shaded}{\par\noindent\begin{minipage}{\linewidth}}
+    \AfterEndEnvironment{Shaded}{\end{minipage}}
+engine: knitr
+execute:
+  echo: true
+  warning: false
+---
+
+```{r}
+library(palmerpenguins)
+library(tidymodels)
+set.seed(123)
+penguins_clean <- palmerpenguins::penguins |> drop_na()
+split <- initial_split(penguins_clean, prop = 0.8)
+# Questions 1/2 will use these data
+train <- training(split)
+test <- testing(split)
+train_small <- train |> slice_sample(n = 20)
+train_large <- train
+```
+
+q1a
+I expect  random forest will have larger RMSE on train_small, linear regression will have a larger RMSE on train large. 
+
+q1b 
+```{r}
+model_formula <- flipper_length_mm ~ body_mass_g + bill_length_mm + bill_depth_mm
+
+test_rmse <- function(model, training_data) {
+  fitted <- fit(model, model_formula, data = training_data)
+  predictions <- predict(fitted, new_data = test)
+  rmse_vec(truth = test$flipper_length_mm, estimate = predictions$.pred)
+}
+
+linear <- linear_reg()
+forest <- rand_forest(mode = "regression")
+
+tibble(
+  training_rows = c(nrow(train_small), nrow(train_large)),
+  linear_rmse = c(test_rmse(linear, train_small), test_rmse(linear, train_large)),
+  forest_rmse = c(test_rmse(forest, train_small), test_rmse(forest, train_large))
+)
+```
+
+training_rows linear_rmse forest_rmse
+          <int>       <dbl>       <dbl>
+1            20        5.43        7.34
+2           266        5.01        4.41
+
+q1c
+a random forest works better when the correlation is curved or there is dependency between factors. The relationship might not remain the same becasue adding extra feature might generate overfitting and increase RMSE. However, adding effective feature such as x^2 would make use to capture the curved relationship and reduce RMSE. 
+
+q2a 
+```{r}
+test_rmse_for_degree <- function(d) {
+  model <- lm(flipper_length_mm ~ poly(body_mass_g, d), data = train_large)
+  predictions <- predict(model, newdata = test)
+  rmse_vec(truth = test$flipper_length_mm, estimate = predictions)
+}
+
+degrees <- 1:10
+results <- data.frame(
+  degree = degrees,
+  test_rmse_mm = purrr::map_dbl(degrees, test_rmse_for_degree)
+)
+
+results                                     
+results[which.min(results$test_rmse_mm), ]   
+```
+
+degree 8 has the lowest RMSE = 5.903651
+
+q2b 
+no, because our comparsion of RMSE is solely based on this model, this degree may accidentally do well on this set of data, it does not prove it's ability on other dataset. 
+
+q2c 
+```{r}
+set.seed(123)
+val_split <- initial_split(train_large, prop = 0.8)
+inner_train <- training(val_split)
+validation <- testing(val_split)
+
+validation_rmse <- function(d) {
+  model <- lm(flipper_length_mm ~ poly(body_mass_g, d), data = inner_train)
+  predictions <- predict(model, newdata = validation)
+  rmse_vec(truth = validation$flipper_length_mm, estimate = predictions)
+}
+
+degrees <- 1:10
+val_results <- data.frame(
+  degree = degrees,
+  validation_rmse = purrr::map_dbl(degrees, validation_rmse)
+)
+
+best <- val_results[which.min(val_results$validation_rmse), ]
+best  
+
+best_degree <- best$degree
+final_model <- lm(
+  flipper_length_mm ~ poly(body_mass_g, best_degree),
+  data = train_large
+)
+
+test_predictions <- predict(final_model, newdata = test)
+rmse_vec(truth = test$flipper_length_mm, estimate = test_predictions)
+
+```
+
+RMSE 5.917823 larger than the degree 8 
+
+q2d
+Training: run degree 1 to 10
+Validation: find the best degree 
+Test: Refitting degree 4 on all 266, evaluating the error on new penguine realistically. 
+
+q3b
+plot1 70%
+plot 2 | plot3 30% 
+
+ Details creates a dashboard page named Details.
+ Row starts a row on that page. {height=70%} sets its share of the available height.
+
+Q3c 
+I predict each action changes only the widget I use.
+1. Hide Gentoo in the chart. The 123 Gentoo points disappear, leaving 219 Adelie and Chinstrap points visible. The table still contains all 344 records.
+
+2. Search Gentoo in the table. The table shows 124 matching rows across all pages. One Gentoo penguin is missing bill measurements, so it appears in the table but has no point on the chart.
+
+3. The value boxes stay at 342 penguins and 43.92 mm mean bill length. R calculated both from all 342 complete records when the dashboard was rendered. Clicking the legend or searching the table only changes what the browser displays.
+
+q3d 
+Readability. I added a “How to use this dashboard” card explaining why the chart shows 342 penguins while the table includes all 344.
+
+Axis ranges. Keeping the same ranges across species means a 5 mm difference looks the same in every view. Changing the scale could exaggerate or hide a difference.
+
+Causation. No. The dashboard shows observed differences in bill length. Differences in which species live on each island could also explain the pattern. 
+
+q4a 
+The input ID is measure, the name Shiny uses in server code. The visible label above the dropdown is Bill measurement.
+When choose Depth (mm), observed[[input$measure]] selects the bill_depth_mm column from observed
+
+q4b
+```{r}
+penguins <- as.data.frame(palmerpenguins::penguins[
+  c("species", "island", "bill_length_mm", "bill_depth_mm")
+])
+observed <- penguins[complete.cases(penguins), ]
+
+gentoo_biscoe <- subset(observed, species == "Gentoo" & island == "Biscoe")
+nrow(gentoo_biscoe)                          
+round(mean(gentoo_biscoe$bill_length_mm), 2)
+```
+
+123 are Gentoo on Biscoe. Their mean bill length is 47.50 mm.
+
+Prediction for Gentoo on Dream: The count will be 0 and the mean will display N/A because there are no matching penguins. The plot will show no points and display “No measured penguins match this selection.”
+
+q4c 
+For Gentoo on Biscoe, the headline shows 123 penguins and a mean bill length of 47.50 mm, the table has 123 rows, and the plot shows their measurements. 
+
+For Gentoo on Dream, the headline shows 0 penguins and N/A, the table has 0 rows, and the plot shows no points. (Lecture 10, slide 41.)
+
+q4d
+Selected mean. The server must recalculate mean bill length using only rows matching input$species.
+Static HTML. Hover runs in the browser, and editing an R object leaves the shared copy unchanged.
+Localhost. localhost points to your colleague’s computer, so they need the URL of a running, hosted Shiny app.
+Separate sessions. Each session stores its own inputs, so each scientist can choose a species independently

@@ -1,0 +1,35 @@
+---
+title: "Lab 02"
+author: "Ruhe Li"
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    geometry:
+      - margin=0.8in
+    fontsize: 11pt
+    linestretch: 1.05
+    colorlinks: false
+    toc: false
+header-includes:
+  - |
+    \usepackage{etoolbox}
+    \usepackage{needspace}
+    \BeforeBeginEnvironment{Shaded}{\par\noindent\begin{minipage}{\linewidth}}
+    \AfterEndEnvironment{Shaded}{\end{minipage}}
+engine: knitr
+execute:
+  echo: true
+  warning: false
+---
+
+1. At Checkpoint 1, the next commit would have included the existing heading and the new line `Plan: summarize participant ages.` in README.md. The line `Check: report missing ages.` would have remained unstaged because it was added after `git add README.md`. The command `git diff` showed the unstaged Check line, while `git diff --staged` showed the staged Plan line. This demonstrates that `git add` stages the file’s contents at that moment and does not automatically include later edits.
+
+2. After the collaborator pushes, the owner’s local `main`, and `origin/main`,  remain unchanged. Running `git fetch origin` downloads the new commits and updates `origin/main`. The command `git log --oneline --decorate --all ` would show `origin/main` ahead of `main`,and `ls` would show that `data-notes.md` is still absent. Running `git pull --ff-only` fetches is required to download any later commit made by collab
+
+3. 
+4. 
+
+
+
+

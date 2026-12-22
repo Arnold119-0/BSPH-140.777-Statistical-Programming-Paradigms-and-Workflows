@@ -1,0 +1,102 @@
+---
+title: "Palmer Penguins explorer"
+format: dashboard
+server: shiny
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| context: setup
+library(shiny)
+penguins <- as.data.frame(palmerpenguins::penguins[
+  c("species", "island", "bill_length_mm", "bill_depth_mm")
+])
+observed <- penguins[complete.cases(penguins), ]
+```
+
+# {.sidebar}
+
+```{r}
+selectInput("species", "Species",
+            c("All", "Adelie", "Chinstrap", "Gentoo"))
+selectInput("island", "Island",
+            c("All", "Biscoe", "Dream", "Torgersen"))
+```
+
+All outputs use the same selected penguins with both bill measurements.
+Two incomplete records were excluded before filtering. Measurements are in
+millimeters. The table's own search and plot's legend affect only their widgets.
+Source: `palmerpenguins::penguins`.
+
+# Overview
+
+## Row {height=20%}
+
+```{r}
+#| title: "Selected scope and summary"
+textOutput("summary")
+```
+
+## Row {height=80%}
+
+```{r}
+#| title: "Selected penguin bill measurements"
+plotly::plotlyOutput("bills", height = "100%")
+```
+
+```{r}
+#| title: "Selected penguin measurements"
+DT::DTOutput("records")
+```
+
+```{r}
+#| context: server
+filtered <- reactive({
+  keep_species <- input$species == "All" |
+    observed$species == input$species
+  keep_island <- input$island == "All" |
+    observed$island == input$island
+  observed[keep_species & keep_island, , drop = FALSE]
+})
+
+stats <- reactive({
+  d <- filtered()
+  list(n = nrow(d),
+       mean_bill = if (nrow(d) > 0)
+         mean(d$bill_length_mm) else NA_real_)
+})
+
+output$summary <- renderText({
+  s <- stats()
+  mean_label <- if (is.na(s$mean_bill)) "N/A" else
+    sprintf("%.2f mm", s$mean_bill)
+  paste0("Species: ", input$species, "; island: ", input$island,
+         "; measured penguins: ", s$n,
+         "; mean bill length: ", mean_label)
+})
+
+output$bills <- plotly::renderPlotly({
+  d <- filtered()
+  validate(need(nrow(d) > 0,
+                "No measured penguins match this selection."))
+  plotly::plot_ly(
+    d, x = ~bill_length_mm, y = ~bill_depth_mm,
+    color = ~species, text = ~paste("Island:", island),
+    colors = c(Adelie = "#2878a5", Chinstrap = "#b05c16",
+               Gentoo = "#5a7850"),
+    type = "scatter", mode = "markers"
+  ) |>
+    plotly::layout(
+      xaxis = list(title = "Bill length (mm)", range = c(30, 61)),
+      yaxis = list(title = "Bill depth (mm)", range = c(12, 22))
+    )
+})
+
+output$records <- DT::renderDT({
+  DT::datatable(filtered(), rownames = FALSE,
+                options = list(pageLength = 8, scrollX = TRUE))
+}, server = FALSE)
+```

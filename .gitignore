@@ -1,0 +1,12 @@
+.DS_Store
+.Rproj.user/
+.Rhistory
+.Rapp.history
+.RData
+.Renviron
+.env
+.env.*
+*.bundle
+*.code-workspace
+.quarto/
+*_cache/

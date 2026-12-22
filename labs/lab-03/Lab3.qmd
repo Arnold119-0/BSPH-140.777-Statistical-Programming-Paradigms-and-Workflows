@@ -1,0 +1,305 @@
+---
+title: "Lab Assignment 03"
+subtitle: "Statistical Programming Paradigms and Workflows (BSPH 140.777)"
+author: "Ruhe Li"
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    geometry:
+      - margin=0.8in
+    fontsize: 11pt
+    linestretch: 1.05
+    colorlinks: false
+    toc: false
+header-includes:
+  - |
+    \usepackage{etoolbox}
+    \usepackage{needspace}
+    \BeforeBeginEnvironment{Shaded}{\par\noindent\begin{minipage}{\linewidth}}
+    \AfterEndEnvironment{Shaded}{\end{minipage}}
+engine: knitr
+execute:
+  echo: true
+  warning: false
+---
+
+Lab 03 
+Part1 
+```{r}
+runs <- list(
+A = c(8, 10, 12, 14),
+B = c(9, NA_real_, 10, 11),
+C = c(7, 10, 13),
+D = c(10, 10, 10, 10, 10, 10)
+)
+```
+
+a) 
+```{r}
+summarize_run=function(values, target, tolerance){ 
+    observed = values[!is.na(values)]
+    outside=(abs(observed-target)>tolerance)
+    n_used = length(observed)
+    list(
+        n_total = length(values),
+        n_used = length(observed),
+        median = median(observed), 
+        fraction_outside= sum(outside)/n_used
+    )
+}
+```
+
+b) 
+predcit: A  n_total = 4
+            n_used = 4
+            median = 11
+            fraction_outside = 0.25
+         B  n_total = 4
+            n_used = 3
+            median = 10
+            fraction_outside = 0
+
+
+
+```{r}
+predictionA= 0.25
+resultA=summarize_run(runs$A,10,2)
+resultA 
+resultB=summarize_run(runs$B,10,2)
+resultB 
+stopifnot(resultA$fraction_outside == predictionA)
+stopifnot(is.na(runs$B[2]))
+```
+
+c) 
+missing reading does not contribute neither to the numerator nor the denominator because we can not verify whether it is inside or outside the tolerance, and the fraction describes only observed reading. Giving it a zero would cause this number fall outside the tolerance and intoduce false observe. 
+
+Reading a global target violates the requirement that a pure function depend only on its arguments. Printing inside the function violates the separate requirement of having no observable side effects, even if the returned result is correct.
+
+Part2. 
+
+a) 
+```{r}
+run_summaries <- purrr::map(
+  runs,
+  summarize_run,
+  target = 10,
+  tolerance = 2
+)
+str(run_summaries$A)
+
+n_totalf<- purrr::map_dbl(
+  run_summaries,
+  function(summary) summary$n_total
+)
+
+n_usedf <- purrr::map_dbl(
+  run_summaries,
+  function(summary) summary$n_used
+)
+
+medianf <- purrr::map_dbl(
+  run_summaries,
+  function(summary) summary$median
+)
+
+fraction_outsidef <- purrr::map_dbl(
+  run_summaries,
+  function(summary) summary$fraction_outside
+)
+
+summary_table <- data.frame(
+  run = names(run_summaries),
+  n_total = n_totalf,
+  n_used = n_usedf,
+  median = medianf,
+  fraction_outside = fraction_outsidef
+)
+
+summary_table
+```
+
+b)
+```{r}
+average_fraction = sum(summary_table$fraction_outside) /
+  nrow(summary_table)
+
+summary_table$outside_count = summary_table$n_used *
+  summary_table$fraction_outside
+
+overall_fraction = sum(summary_table$outside_count) /
+  sum(summary_table$n_used)
+
+average_fraction
+summary_table
+overall_fraction 
+```
+
+c) 
+Average of run fractions:
+(1/4 + 0 + 2/3 + 0) / 4 = 0.2291667
+
+Fraction across observed readings:
+(1 + 0 + 2 + 0) / (4 + 3 + 3 + 6) = 0.1875
+
+The two answers differ because the runs have different numbers of observed readings and different outside fractions. Averaging the run fractions gives each run equal weight, while dividing the total outside count by the total observed count gives each reading equal weight. map_dbl() works when extracting a fraction because each call returns one number. It cannot collect the complete summaries because each summary is a list of four. 
+
+Part3 
+a)
+```{r}
+tolerances <- c(A = 1, B = 2, C = 3, D = 1)
+
+paired_summaries <- purrr::map2(
+    runs,
+    tolerances,
+    function(values, tol) {
+    summarize_run(values, target = 10, tolerance = tol)
+    }
+)
+
+fractions_by_tol <- purrr::map_dbl(
+  paired_summaries,
+  function(summary)summary$fraction_outside
+)
+
+tolerance_table <- data.frame(
+  run = names(paired_summaries),
+  tolerance = tolerances,
+  fraction_outside = fractions_by_tol
+)
+
+tolerance_table
+```
+
+b) 
+The readings are 7, 10, and 13, so their distances from the target of 10 are 3, 0, and 3. With tolerance 3, none exceed the tolerance, so the outside fraction is 0/3 = 0.  Across the map2() calls, the readings and their corresponding tolerances vary, while the target stays fixed at 10. In Q2(a), every run used tolerance 2, which made 7 and 13 outside tolerance and gave C a fraction of 2/3.
+
+Part 4. 
+Question: Does any run contain a missing reading?
+```{r}
+missing <- purrr::some(
+  runs,
+  function(values) {
+    anyNA(values)
+  }
+)
+
+missing
+```
+
+explanation: purrr::some() checks whether at least one run satisfies the condition, using anyNA() to detect missing readings.
+
+Question: How many readings equal 10 in each run, and how many are there across all runs 
+```{r}
+counts10 <- purrr::map_int(
+  runs,
+  function(values) {
+    sum(values == 10, na.rm = TRUE)
+  }
+)
+counts10
+
+total_10 <- sum(counts10)
+total_10
+```
+
+explanation: The code uses purrr::map_int() to count readings equal to 10 in each run, returning one integer count per run. Runs A, B, and C each contain one 10, while run D contains six, giving a total of nine. The argument na.rm = TRUE excludes missing reading from the count, and the original runs object remains unchanged.
+
+Section 2 
+a) 
+```{r}
+url <- "https://rvest.tidyverse.org/articles/starwars.html"
+page <- rvest::read_html(url)
+retrieved_at <- format(Sys.time(), tz = "UTC", usetz = TRUE)
+url 
+page
+retrieved_at 
+```
+
+b) 
+titile: The Phantom Menace
+data of release : 1999-05-19
+Director: George Lucas
+
+6. 
+a)
+```{r}
+title_nodes <- rvest::html_elements(
+  page,
+  "section h2[data-id]"
+)
+
+film_titles <- rvest::html_text2(title_nodes)
+film_titles
+length(film_titles)
+```
+
+b) html_elements() returns the selected HTML elements, while html_text2() returns their text as a character vector, so I would use film_titles to display the titles in a report. 
+
+7. 
+a)
+```{r}
+first_film <- rvest::html_elements(page, "section")[[1]]
+
+director_node <- rvest::html_element(
+  first_film,
+  ".director"
+)
+
+first_director <- rvest::html_text2(director_node)
+
+first_director
+```
+
+b) Selecting .director within first_film limits the search to that film’s section. rvest::html_elements(page, ".director") selects all matching director elements across the page.
+
+8. 
+a)
+```{r}
+episode_ids <- rvest::html_attr(title_nodes, "data-id")
+
+episode_ids
+length(episode_ids)
+```
+
+b)
+html_attr reads the episode ID stored in the opening tag’s attribute, while html_text2(title_nodes) reads the film title between the opening and closing tags.
+
+9. 
+```{r}
+film_sections <- rvest::html_elements(page, "section")
+
+selector_counts <- data.frame(
+  selector = c(
+    "section",
+    "h2",
+    "section h2[data-id]",
+    ".director"
+  ),
+  count = c(
+    length(film_sections),
+    length(rvest::html_elements(page, "h2")),
+    length(title_nodes),
+    length(rvest::html_elements(page, ".director"))
+  )
+)
+
+selector_counts
+
+rvest::html_text2(rvest::html_elements(page, "h2"))
+```
+
+Seven films, one extrac h2 heading contributes to “On this page” 
+
+b) 
+This is HTML extraction because the code selects elements from a webpage and reads their text and attributes. html_table() is designed for HTML tables, but these film records are organized into <section> elements containing headings and paragraphs. Each record represents one film, with related fields such as its title , and episode ID.
+
+I use chatgpt in this assignment 
+
+```{r}
+R.version.string
+packageVersion("purrr")
+packageVersion("rvest")
+packageVersion("xml2")
+```

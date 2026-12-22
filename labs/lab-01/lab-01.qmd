@@ -1,0 +1,387 @@
+---
+title: "Lab Assignment 01"
+subtitle: "Statistical Programming Paradigms and Workflows (BSPH 140.777)"
+author: "Ruhe Li"
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    geometry:
+      - margin=0.8in
+    fontsize: 11pt
+    linestretch: 1.05
+    colorlinks: false
+    toc: false
+header-includes:
+  - |
+    \usepackage{etoolbox}
+    \usepackage{needspace}
+    \BeforeBeginEnvironment{Shaded}{\par\noindent\begin{minipage}{\linewidth}}
+    \AfterEndEnvironment{Shaded}{\end{minipage}}
+engine: knitr
+execute:
+  echo: true
+  warning: false
+---
+
+## Overview
+
+This lab practices the concepts discussed in **Lectures 01 and 02**. You will edit and render a supplied Quarto document, navigate files and directories, process synthetic data with shell commands, and explain how to reproduce your results.
+
+Groups are allowed, but each student must submit their own code and write-up. If you work with others, identify your collaborators and write your responses in your own words. Work on the lab during the classroom work periods and complete it by the end of the week. See CoursePlus for the submission deadline.
+
+Use a local IDE such as VS Code, Positron, or RStudio. This document contains the questions, executable **R** code, and answer fields. Run and adapt the code, and include your commands, numerical results, and explanations directly below each question. Each question identifies evidence a TA can inspect. Acknowledge any GenAI use according to the syllabus.
+
+### Suggested schedule
+
+- **Tuesday:** Part 1 — document structure, rendering, and code chunk options
+- **Thursday:** Part 2 — navigation, file operations, pipelines, and scripts
+- **Before submission:** Check your answers, supporting files, and final rendered PDF
+
+### Learning goals
+
+By the end of the lab, you should be able to:
+
+- distinguish YAML, Markdown, and executable code in a Quarto document
+- render a document and explain the difference between source and output
+- distinguish code display options from code execution options
+- resolve file paths and track the shell's working directory
+- combine commands with pipes and redirection and reuse them in a script
+- verify shell results against the inputs and record them in the report
+
+---
+
+### Your working folder
+
+Create a new folder named `lab-01-work` outside any existing Quarto project. Copy this **`lab-01.qmd`** into it and keep that filename. Copy the **`data.zip` directory** from into this folder and unzip it.
+
+Open `lab-01-work` in VS Code, Positron, or RStudio. Use the Quarto CLI and R with the `knitr` and `rmarkdown` packages. If you prefer to use Python, you are welcome to modify the code chunks. For shell commands, use Bash in a terminal, Git Bash on Windows, or configured WSL. Enter `bash` to start Bash if needed.
+
+From `lab-01-work`, create the output folders:
+
+```bash
+mkdir results scripts evidence
+```
+
+Your working folder should contain `lab-01.qmd`, `data/`, `results/`, `scripts/`, and `evidence/`. All data are synthetic. The tables have tab-separated fields and one header; the plain text inputs have no header. Every input line ends with a newline.
+
+### How to answer
+
+Replace the `TODO` entries in the answer fields below each question. Record predictions before running a command, then add observed results. Include commands and output in ordinary fenced code blocks, such as a block labeled `text` or `bash`; these display your transcript without executing it. Run the actual shell commands in the terminal. The supplied `{r}` code chunks execute when you render. Render this lab to PDF. PDF rendering requires a LaTeX installation, such as TinyTeX.
+
+Keep answers brief. Submit source files and generated outputs as requested, rather than only claiming that a task worked. Paths and software versions will differ across computers. A blank terminal response can be meaningful; record “no output” and explain it where relevant.
+
+## Part 1 — Work with the supplied Quarto document
+
+### 1. Inspect the document and environment
+
+Read the supplied `lab-01.qmd` before changing its code. The measurement code chunk contains the values `2, 4, 6, 8`.
+
+**Questions for Task 1:**
+
+**(a)** Add your name to the YAML header. Record your IDE, R version, Quarto version (`quarto --version`), and selected shell. Include the relevant output from `quarto check knitr`.
+
+#### Your answer
+
+Positron, R version 4.6.1, quarto 1.10.18, bash-3.2, 
+[✓] Checking R installation...........OK
+      Version: 4.6.1
+      Path: /Library/Frameworks/R.framework/Resources
+      LibPaths:
+        - /Library/Frameworks/R.framework/Versions/4.6/Resources/library
+      knitr: 1.51
+      rmarkdown: 2.32
+
+[✓] Checking Knitr engine render......OK
+
+**(b)** Complete the source-components table with one exact example each of YAML, Markdown, and an executable code chunk from your document. Explain the purpose of each.
+
+#### Your answer
+
+| Component | Exact source example | Purpose |
+|---|---|---|
+| YAML | author: "Ruhe Li“ | support setting|
+| Markdown | ## Overview | support structure |
+| Executable code chunk | ```{r}
+#| label: measurements
+values <- c(2, 4, 6, 8)
+mean(values)
+range(values)
+``` | compute result|
+
+**(c)** Write two sentences distinguishing the IDE, shell, and Quarto. Identify which component executes your R code and which tools produce the final PDF.
+
+#### Your answer
+
+ IDE exucte R code, shell interpret the command, and Quarto creates PDF. 
+
+### 2. Compare code display and execution
+
+Use this supplied R code chunk to compare code-display options. Keep its values unchanged.
+
+#### Measurements
+
+```{r}
+#| label: measurements
+values <- c(2, 4, 6, 8)
+mean(values)
+range(values)
+```
+
+Render once with the default options:
+
+```bash
+quarto render lab-01.qmd --to pdf
+```
+
+In the **measurements** code chunk, try `#| echo: false`, render, and save that output:
+
+```bash
+cp lab-01.pdf evidence/echo-false.pdf
+```
+
+Replace the option with `#| include: false`, render again, and save it:
+
+```bash
+cp lab-01.pdf evidence/include-false.pdf
+```
+
+Remove both options afterward so the final report shows measurement code and results. Save each PDF snapshot before changing the next code chunk option.
+
+**Questions for Task 2:**
+
+**(a)** Complete the options table: for each option, state whether the code chunk executes, its code appears, and its results appear. Submit both saved PDF snapshots.
+
+#### Your answer
+
+| Option used alone | Executes? | Code visible? | Results visible? |
+|---|---|---|---|
+| echo: false | Yes | No | Yes |
+| include: false | Yes | No | No |
+
+      echo: /Users/student/Desktop/lab-01/evidence/echo-false.pdf
+      include: /Users/student/Desktop/lab-01/evidence/include-false.pdf
+
+**(b)** Compare these options with `eval: false` on the measurements code chunk. Explain what would appear in the rendered document and whether the calculation would run.
+
+#### Your answer
+
+`eval: false` rendered the code chunk but does not excute calculation, while  `#| echo: false` run the calculation and show result.  `#| include: false` hide both code and result. 
+
+## Part 2 — Command-line practice
+
+Run shell commands from **`lab-01-work`** unless instructed otherwise. Record answers and transcripts inside the supplied report.
+
+### 3. Navigate and interpret file paths
+
+Run these commands in order:
+
+```bash
+pwd
+cd data
+pwd
+ls ../results
+pwd
+cd ..
+find data -type f -name '*.tsv'
+```
+
+**Questions for Task 3:**
+
+**(a)** Include predicted and observed values for all three `pwd` calls. Explain why `ls ../results` does not change your location. An empty listing is expected at this stage.
+
+#### Your answer
+
+| pwd call | Predicted path | Observed path |
+|---|---|---|
+| Before cd data | /Users/student/Desktop/lab-01| /Users/student/Desktop/lab-01 |
+| After cd data | /Users/student/Desktop/lab-01/data | /Users/student/Desktop/lab-01/data |
+| After ls ../results| /Users/student/Desktop/lab-01/data | /Users/student/Desktop/lab-01/data |
+
+the working directory is the folder my terminal is currently working with. Listing directory displays the file inside it and leave working directory unchange
+
+**(b)** Give a relative path from `data` to `scripts` and an absolute path to `status.txt` on your computer. Explain `.`, `..`, and a leading `/`.
+
+#### Your answer
+
+    relative path: ../scripts
+      absolute path to `status.txt`: /Users/student/Desktop/lab-01/data/status.txt
+      `.`= current workinf directory 
+      `..`= parent of the current working directory 
+      `/`= root directory
+
+
+Relative path, absolute path, and meanings of ., .., and /.
+
+**(c)** Include the output of the supplied `find data -type f -name '*.tsv'` command. Explain where it searches, which files it selects, and why the pattern `'*.tsv'` is quoted. In the command-effects table, classify `pwd`, `ls`, `cd`, and `mkdir` as observing state, changing the working directory, or changing the filesystem.
+
+#### Your answer
+
+find= search location data. -type f= select regular file . -name'*.tsv'= name end in tsv
+Supplied find command and output; search location, selected files, and purpose of the quotes.
+
+| Command | Effect |
+|---|---|
+| pwd | show current working directory |
+| ls | list the directory content |
+| cd | change working directory |
+| mkdir | create new directory  |
+
+### 4. Copy, rename, and compare files
+
+```bash
+cp data/status.txt results/status-copy.txt
+mv results/status-copy.txt results/status-renamed.txt
+diff data/status.txt results/status-renamed.txt
+```
+
+**Questions for Task 4:**
+
+**(a)** Include the commands, comparison result, and a listing showing the original and renamed copy. Explain how `cp` and `mv` differ and what the `diff` result indicates here.
+
+#### Your answer
+
+cp=copy and paste to the designated directory, mv=move the file to the designated directory and rename it, diff= compare before rename and rename, 
+
+student@mac  lab-01-work  % cp data/status.txt results/status-copy.txt
+student@mac  lab-01-work  % mv results/status-copy.txt results/status-renamed.txt
+student@mac  lab-01-work  % diff data/status.txt results/status-renamed.txt
+## diff gave no output, which means two files are identical
+student@mac results % ls status-renamed.txt
+status-renamed.txt
+
+**(b)** Check `pwd` and the filename, then remove **only the disposable copy** with `rm results/status-renamed.txt`. Include a listing confirming that the original remains and the copy is gone. Explain one consequence of deleting the wrong path.
+
+#### Your answer
+student@mac  lab-01-work  % ls data results
+data:
+batch-a.tsv     batch-b.tsv     status.txt      values.txt
+
+results: 
+
+rm remove the file, listing show results was empty. Using wrong path could result deleting the original file instead of the copy.
+
+### 5. Inspect text and combine commands
+
+```bash
+grep -n 'FAIL' data/status.txt
+sort -n data/values.txt | head -n 2
+grep 'FAIL' data/status.txt | wc -l > results/fail-count.txt
+cat results/fail-count.txt
+```
+
+**Questions for Task 5:**
+
+**(a)** Record the matching lines with line numbers, the two sorted values, and the saved failure count. Verify the count by inspecting `data/status.txt`. Explain what the pipe passes to `wc -l`, where `>` sends the result, and whether the input changes.
+
+#### Your answer
+
+grep -n 'FAIL' data/status.txt
+2:FAIL
+5:FAIL
+sort -n data/values.txt | head -n 2
+2
+4
+student@mac  lab-01-work  % grep 'FAIL' data/status.txt | wc -l > results/fail-count.txt
+student@mac  lab-01-work  % cat results/fail-count.txt
+       2
+
+grep search for the line contain fail in data/status.txt, it return line 2 and 5 
+sort| head -n2 display the first 2 sort 
+wc-l read the input from grep and pass to results/fail-count.txt 
+cat show entire file content
+
+Two FAIL on line 2 and 5
+PASS
+FAIL
+PASS
+PASS
+FAIL
+
+
+**(b)** Run the following on a fresh practice log. Submit the log, show its final contents, and explain why the first line disappears. Predict what repeating the last command would do.
+
+```bash
+echo first > results/practice-log.txt
+echo second > results/practice-log.txt
+echo third >> results/practice-log.txt
+```
+
+#### Your answer
+log content: second
+             third
+
+The first line disappear because second > replace the existing content, the >> append "third" to the existing file so the "second" was not removed.
+if we repeat echo thrid, another thrid will be added behind the first thrid. 
+
+
+
+**(c)** Predict and run the following pipelines. Include their outputs and explain why selecting lines before filtering can answer a different question from filtering first.
+
+```bash
+head -n 3 data/status.txt | grep 'FAIL'
+grep 'FAIL' data/status.txt | head -n 3
+```
+
+#### Your answer
+
+Prediction: 1. FAIL
+            2. FAIL,FAIL
+Observed:   1. FAIL
+            2. FAIL,FAIL
+Explanation:1. head select first 3 lines in data/status.txt and grep print matching line  
+            2. Command print matching line 'fail' in data. txt, head select and print first 3 lines which is fail and fail          
+
+
+
+### 6. Run a reusable script and read its results
+
+Save the following in `scripts/count-lines.sh`:
+
+```bash
+# Run from lab-01-work.
+for datafile in "$@"
+do
+  wc -l "$datafile"
+done
+```
+
+Run it from `lab-01-work`:
+
+```bash
+bash scripts/count-lines.sh data/batch-*.tsv > results/line-counts.txt
+cat results/line-counts.txt
+```
+
+**Questions for Task 6:**
+
+**(a)** Submit the script and its output. Complete the batch table with line counts and numbers of data records after accounting for headers.
+
+#### Your answer
+
+| File | Lines including header | Data records |
+|---|---|---|
+| batch-a.tsv | 4 | 3 |
+| batch-b.tsv | 5 | 4 |
+
+
+
+**(b)** Explain which files the wildcard selects, what `"$@"` supplies, how many times the loop body runs, and whether it runs sequentially or in parallel.
+
+#### Your answer
+
+the shell expand the batch.tsv data, wc-l count the lines. "$@" represents all the arguments supplied to the script. the loop body runs twice, and it run sequentially by process batch-a first then batch-b. 
+
+## Submission checklist
+
+Submit your completed `lab-01-work` folder as an archive or zipped folder on CoursePlus:
+
+- edited `lab-01.qmd` and the final rendered `lab-01.pdf`, with all task answers, visible measurement code, and its computed results;
+- the four synthetic input files in `data/`;
+- `scripts/count-lines.sh`;
+- `results/fail-count.txt`, `results/line-counts.txt`, and `results/practice-log.txt`; and
+- both Task 2 PDF snapshots in `evidence/`.
+
+Replace every `TODO` entry before the final render. Include collaborator and GenAI acknowledgments. Keep the supplied inputs unchanged and submit the actual source and output files so a TA can inspect and rerun your work.
+
+GenAI acknowledgment: I used OpenAI Codex to help explain Quarto code options and shell commands, including syntax explanation, troubleshooting errors and review my report and outputs. 

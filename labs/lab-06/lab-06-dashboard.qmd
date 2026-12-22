@@ -1,0 +1,125 @@
+---
+title: "How do penguin bill measurements vary by species?"
+engine: knitr
+format:
+  dashboard:
+    embed-resources: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| include: false
+penguins <- as.data.frame(palmerpenguins::penguins[
+  c("species", "island", "bill_length_mm", "bill_depth_mm")
+])
+observed <- penguins[complete.cases(penguins), ]
+```
+
+# Overview
+
+**Scope: all species and islands.** The plot and summaries use 342 penguins with
+both bill measurements; two incomplete records are excluded. The Details table
+retains all 344 records. Plotly legend toggles and DT search affect only their
+own widget. Units: millimeters. Source: `palmerpenguins::penguins`.
+
+## Row {height=25%}
+
+```{r}
+#| content: valuebox
+#| title: "Bill length (mm) and bill depth (mm) by species" 
+list(value = nrow(observed))
+```
+
+```{r}
+#| content: valuebox
+#| title: "Mean bill length (mm)"
+list(value = round(mean(observed$bill_length_mm), 2))
+```
+
+## Row {height=75%}
+
+```{r}
+#| title: "Bill measurements by species (342 penguins)"
+plotly::plot_ly(
+  observed, x = ~bill_length_mm, y = ~bill_depth_mm,
+  color = ~species, text = ~paste("Island:", island),
+  colors = c("#2878a5", "#b05c16", "#5a7850"),
+  type = "scatter", mode = "markers"
+) |>
+  plotly::layout(
+    xaxis = list(title = "Bill length (mm)"),
+    yaxis = list(title = "Bill depth (mm)")
+  )
+```
+
+# Details {scrolling=true}
+
+## Row
+
+```{r}
+#| title: "All 344 penguins, including missing measurements"
+DT::datatable(
+  penguins, rownames = FALSE, filter = "top",
+  options = list(pageLength = 8, scrollX = TRUE)
+)
+```
+
+::: {.card title="Definitions and interpretation"}
+
+- One row represents one penguin. Bill length and bill depth are in millimeters.
+- Missing values are unknown measurements, not zero measurements.
+- The scatterplot and mean use complete records for the four displayed fields.
+- This table retains all records so readers can inspect missing values.
+- Species and island differences are descriptive and do not establish causes.
+- Data come from the packaged dataset. Rendering does not fetch new observations.
+
+:::
+::: {.card title="How to use this dashboard"}
+
+The count, mean bill length, and scatterplot cover all species and islands.
+They use the 342 penguins with complete records for species, island, bill
+length, and bill depth. The Details table includes all 344 penguins, so I
+can inspect the two records with missing measurements.
+
+Click a species in the chart legend to hide or show its points. Use the
+table search to filter the displayed rows. The count and mean stay the
+same when I use either control.
+
+:::
+
+q3b
+plot1 70%
+plot 2 | plot3 30% 
+
+ Details creates a dashboard page named Details.
+ Row starts a row on that page. {height=70%} sets its share of the available height.
+
+Q3c 
+I predict each action changes only the widget I use.
+1. Hide Gentoo in the chart. The 123 Gentoo points disappear, leaving 219 Adelie and Chinstrap points visible. The table still contains all 344 records.
+
+2. Search Gentoo in the table. The table shows 124 matching rows across all pages. One Gentoo penguin is missing bill measurements, so it appears in the table but has no point on the chart.
+
+3. The value boxes stay at 342 penguins and 43.92 mm mean bill length. R calculated both from all 342 complete records when the dashboard was rendered. Clicking the legend or searching the table only changes what the browser displays.
+
+q3d 
+Readability. I added a “How to use this dashboard” card explaining why the chart shows 342 penguins while the table includes all 344.
+
+Axis ranges. Keeping the same ranges across species means a 5 mm difference looks the same in every view. Changing the scale could exaggerate or hide a difference.
+
+Causation. No. The dashboard shows observed differences in bill length. Differences in which species live on each island could also explain the pattern. 
+
+q4a 
+The input ID is measure, the name Shiny uses in server code. The visible label above the dropdown is Bill measurement.
+When choose Depth (mm), observed[[input$measure]] selects the bill_depth_mm column from observed
+
+q4b
+```{r}
+gentoo_biscoe <- subset(observed, species == "Gentoo" & island == "Biscoe")
+
+nrow(gentoo_biscoe)                         # 123 penguins
+round(mean(gentoo_biscoe$bill_length_mm), 2) # 47.50 mm
+```

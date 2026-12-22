@@ -1,0 +1,270 @@
+---
+title: "Lab Assignment 07"
+subtitle: "Statistical Programming Paradigms and Workflows (BSPH 140.777)"
+author: "Ruhe Li"
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    geometry:
+      - margin=0.8in
+    fontsize: 11pt
+    linestretch: 1.05
+    colorlinks: false
+    toc: false
+header-includes:
+  - |
+    \usepackage{etoolbox}
+    \usepackage{needspace}
+    \BeforeBeginEnvironment{Shaded}{\par\noindent\begin{minipage}{\linewidth}}
+    \AfterEndEnvironment{Shaded}{\end{minipage}}
+engine: knitr
+execute:
+  echo: true
+  warning: false
+---
+
+```{r}
+library(future)
+library(future.apply)
+plan(sequential)
+
+batches <- list(
+  A = c(18, 20, 22),
+  B = c(12, 14, 16),
+  C = c(24, 26, 28),
+  D = c(16, 18, 20)
+)
+batch_mean <- function(values) mean(values)
+```
+
+q1a
+
+```{r}
+baseline <- lapply(batches, batch_mean)
+unlist(baseline)
+```
+
+I expect A = 20 B = 14, C = 26, D = 18. lapply reutrn on list, unlist turn the list into numeric vector. 
+
+q1b
+```{r}
+cl <- parallel::makePSOCKcluster(2)
+base_result <- parallel::parLapply(cl, batches, batch_mean)
+parallel::stopCluster(cl)
+identical(baseline, base_result)
+```
+
+Both results are identical because the same function and inputs are used. Only the execution method changes.
+
+q1c
+controller: R session where run the code and collect result
+task: one task, calcualating mean
+worker: another R session that perform calculation 
+
+4 tasks mean(ABCD), 2 worker by parallel::makePSOCKcluster(2). 
+Creating two workers does not create two CPU cores because workers are software processes. We do not need one worker per input because each worker can complete multiple tasks sequentially.
+
+q1d
+```{r}
+total <- sum(c(18, 20, 22))
+average <- total / 3
+total
+average
+```
+
+The batch means can run independently because each calculation only needs its own input. However, average <- total / 3 must wait because it depends on the result of total.
+
+q2a
+```{r}
+library(future)
+
+plan(multisession, workers = 2)
+
+f <- future({
+  batch_mean(batches$B)
+})
+
+value(f)
+
+plan(sequential)
+```
+
+f is a future object representing the calculation, while value(f) returns the actual numerical result. If the calculation is unfinished, value(f) waits until it is completed.
+
+q2b
+
+```{r}
+library(future)
+library(future.apply)
+
+plan(sequential)
+sequential_result <- future_lapply(batches, batch_mean)
+
+plan(multisession, workers = 2)
+parallel_result <- future_lapply(batches, batch_mean)
+
+plan(sequential)
+
+identical(baseline, sequential_result)
+identical(baseline, parallel_result)
+```
+
+Both results match my prediction. The sequential plan runs tasks in the current R session, while the multisession plan distributes tasks across two background workers.
+
+q2c
+
+```{r}
+plan(multisession, workers = 2)
+
+reordered_result <- future_lapply(
+  batches[c("D", "B", "A", "C")],
+  batch_mean
+)
+
+unlist(reordered_result)
+
+plan(sequential)
+```
+
+expected
+ D  B  A  C
+18 14 20 26
+
+future_lapply() returns results in input order regardless of which task finishes first.
+
+q2d
+
+```{r}
+plan(multisession, workers = 2)
+adjustment <- 1
+adjust_mean <- function(values) mean(values) + adjustment
+ordinary <- lapply(batches, adjust_mean)
+with_futures <- future_lapply(batches, adjust_mean)
+plan(sequential)
+```
+
+lapply() runs in the current R session, while future_lapply() uses background workers under the multisession plan.
+
+q3a
+
+```{r}
+readings <- c(10, 12, 14, 16)
+replicate_ids <- 1:5
+mean_seed <- function(i) {
+set.seed(2026)
+mean(sample(readings, size = 5, replace = TRUE))
+}
+sapply(replicate_ids, mean_seed)
+```
+
+I expect all five means to be identical because every task starts with the same random seed.
+calling set.seed(2026) inside every task resets the random number generator to the same starting point. Therefore, the same random draw is repeated five times, producing identical means.
+
+q3b
+```{r}
+one_mean <- function(i) {
+  mean(sample(readings, size = 5, replace = TRUE))
+}
+
+plan(sequential)
+
+simulation_sequential <- future_lapply(
+  replicate_ids, one_mean, future.seed = 2026
+)
+
+plan(multisession, workers = 2)
+
+simulation_parallel <- future_lapply(
+  replicate_ids, one_mean, future.seed = 2026
+)
+
+plan(sequential)
+
+unlist(simulation_sequential)
+unlist(simulation_parallel)
+
+identical(simulation_sequential, simulation_parallel)
+```
+
+Both execution plans produce identical results. future.seed = 2026 gives each replicate a separate, reproducible random-number stream.
+
+q3c
+
+```{r}
+plan(multisession, workers = 2)
+
+repeat_2026 <- future_lapply(
+  replicate_ids, one_mean, future.seed = 2026
+)
+
+unlist(repeat_2026)
+identical(simulation_parallel, repeat_2026)
+
+repeat_2027 <- future_lapply(
+  replicate_ids, one_mean, future.seed = 2027
+)
+
+unlist(repeat_2027)
+identical(simulation_parallel, repeat_2027)
+
+plan(sequential)
+```
+
+The seed controls the random-number streams, so changing the seed can produce different samples. Changing the execution plan only changes where the calculations run, while keeping the random draws reproducible.
+
+q3d
+
+1. Simulated means can differ from mean(readings) because each replicate randomly samples only five values with replacement.
+2. Different samples can produce the same mean by chance because different combinations can have the same sum.
+3. Returning only the mean saves memory because each replicate stores one number instead of five.
+
+q4a
+
+```{r}
+plan(sequential)
+
+timings <- data.frame(
+  Trial = 1:3,
+  Ordinary_s = NA_real_,
+  Multisession_s = NA_real_
+)
+
+for (i in 1:3) {
+  timings$Ordinary_s[i] <- system.time(
+    lapply(batches, batch_mean)
+  )["elapsed"]
+
+  timings$Multisession_s[i] <- system.time({
+    plan(multisession, workers = 2)
+    future_lapply(batches, batch_mean)
+    plan(sequential)
+  })["elapsed"]
+}
+
+knitr::kable(timings, digits = 3,
+             col.names = c("Trial", "Ordinary R (s)",
+                           "Multisession (s)"))
+```
+
+The results match my prediction. Parallel execution takes longer because starting workers and transferring data require additional time.
+
+q4b
+
+One worker takes 12 seconds, two workers should take 6 seconds. Real elapsed time may be longer because of overhead from starting workers, transferring data, and collecting results.
+
+q4c
+
+Sequential time: 4 seconds, Parallel time: 8 / 4 = 2 seconds,Total time: 4 + 2 = 6 seconds
+Speedup: 12 / 6 = 2 times
+
+q4d
+
+Memory use: Each worker may store its own copy of the dataset, so adding workers increases memory usage
+Workers writing to the same results.csv may overwrite each other’s results or corrupt the file. To avoid this, collect results in the main R session and write the file once.
+
+```{r}
+plan(sequential)
+```
+
+My prediction that parallel execution would take longer for small calculations was confirmed. I learned that starting workers and transferring data can take more time than the calculation itself. i think it matches the reason why gpu process outperform cpu when the work load is heavy. 

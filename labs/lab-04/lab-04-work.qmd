@@ -1,0 +1,150 @@
+---
+title: "Lab Assignment 04"
+subtitle: "Statistical Programming Paradigms and Workflows (BSPH 140.777)"
+author: "Ruhe Li"
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    geometry:
+      - margin=0.8in
+    fontsize: 11pt
+    linestretch: 1.05
+    colorlinks: false
+    toc: false
+header-includes:
+  - |
+    \usepackage{etoolbox}
+    \usepackage{needspace}
+    \BeforeBeginEnvironment{Shaded}{\par\noindent\begin{minipage}{\linewidth}}
+    \AfterEndEnvironment{Shaded}{\end{minipage}}
+engine: knitr
+execute:
+  echo: true
+  warning: false
+---
+
+Q1a : 2 types. Blood glucose has a 25-minute wait, and blood pressure has two 20-minute waits. 
+Vision’s longest wait is exactly 15 minutes. The query should return 2 types
+
+Q1b: 
+```{r} 
+library(DBI)
+library(RSQLite)
+stopifnot(file.exists("screenings.db"))
+con <- dbConnect(SQLite(), dbname = "screenings.db")
+
+query_1b <- "
+SELECT DISTINCT screening_type
+FROM Screenings
+WHERE wait_minutes > 15
+ORDER BY screening_type;"
+dbGetQuery(con, query_1b)
+```
+
+Q1c: WHERE wait_minutes > 15 keeps only screening records with waits longer than 15 minutes.
+      SELECT DISTINCT returns each qualifying type once. Each input row represents one screening, so the same type can appear several times
+      no quiry was removed because The SELECT query only reads the stored data.
+
+Q2a: Blood pressure mean ((10 + 20 + 10 + 20 + 15) / 5 = 75 / 5 = 15) minutes.minutes. 
+Blood glucose had 3 screenings with a mean wait of 15 minutes, blood pressure had 5 with a mean of 15 minutes, and vision had 4 with a mean of 10 minutes.
+
+Q2b: 
+```{r}
+query_2b <- "
+SELECT screening_type,
+       COUNT(*) AS n_screenings,
+       AVG(wait_minutes) AS mean_wait
+FROM Screenings
+GROUP BY screening_type
+ORDER BY screening_type;
+"
+
+dbGetQuery(con, query_2b)
+```
+
+All three counts and mean waits match
+
+Q2c 
+each row in screening represents one screening. Each row in the grouped result represents one screening type
+In an average across all 12 screenings, P01 contributes three wait times and P02 contributes one, so P01 gets three times as much weight as P02.
+
+Q2d: i would get one row and the count would be 12. The mean wait would be 13.33 minutes. 
+
+Q3a: 
+12, because Eachof the  screenings has an event_id that matches exactly one row in Events 
+
+Q3b: 
+```{r}
+query_3b <- "
+SELECT Screenings.screening_id,
+       Screenings.screening_type,
+       Screenings.wait_minutes,
+       Events.neighborhood
+FROM Screenings
+JOIN Events ON Screenings.event_id = Events.event_id
+ORDER BY Screenings.screening_id;
+"
+
+dbGetQuery(con, query_3b)
+```
+
+Q3c: 
+Screenings.event_id = Events.event_id link each screening to the event. Several screenings can share an event_id, while screening_id identifies one individual screening. 
+Events.neighborhood means the neighborhood column in the Events table. The dot separates the table name from the column name.
+
+Q3d: 
+```{r}
+query_3d <- "
+SELECT Screenings.screening_id,
+       Screenings.screening_type,
+       Screenings.wait_minutes,
+       Events.neighborhood
+FROM Screenings
+JOIN Events ON Screenings.event_id = Events.event_id
+WHERE Screenings.wait_minutes > 15
+ORDER BY Screenings.wait_minutes DESC, Screenings.screening_id ASC;
+"
+
+dbGetQuery(con, query_3d)
+```
+
+Riverside appears twice because screenings 7 and 8 both took place there. Their different screening_id values identify them as separate screenings.
+
+Q4a: 
+P03 and P06 are in the 55+ age group. Each has 2 screenings and 4 screening records.
+
+Q4b: 
+```{r}
+query_4b <- "
+SELECT Screenings.screening_id,
+       Screenings.participant_id,
+       Participants.age_group,
+       Screenings.wait_minutes
+FROM Screenings
+JOIN Participants
+  ON Screenings.participant_id = Participants.participant_id
+WHERE Participants.age_group = '55+'
+ORDER BY Screenings.screening_id;
+"
+
+dbGetQuery(con, query_4b)
+```
+
+The result matches the prediction. Each has 2 screenings and 4 screening records. 
+
+Q4c
+JOIN Participants ON Screenings.participant_id = Participants.participant_id matches each screening to its participant.
+WHERE Participants.age_group = '55+' keeps only screenings for participants aged 55 or older.
+Each result row still represents one screening.
+
+Q4d
+COUNT(*) returns 4 because it counts every 55+ screening record.
+COUNT(DISTINCT Screenings.participant_id) returns 2 because it counts P03 and P06 once each
+
+```{r}
+dbDisconnect(con)
+```
+
+The report opens the connection so its queries can read the database and closes it after the last query to release the resources it used.
+
