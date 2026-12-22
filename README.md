@@ -1,10 +1,10 @@
 # GLP-1 and Cancer Evidence Map
 
-**[Open the Shiny dashboard](https://alex-lee.shinyapps.io/shiny-app/)** · [Final report (PDF)](glp1-cancer-evidence-map/final-project-writeup.pdf) · [Presentation (PDF)](glp1-cancer-evidence-map/presentation/presentation-slides.pdf) · [Project files](glp1-cancer-evidence-map)
+**[Standalone project](https://github.com/Arnold119-0/glp1-cancer-evidence-map)** · [Open the Shiny dashboard](https://alex-lee.shinyapps.io/shiny-app/) · [Final report (PDF)](glp1-cancer-evidence-map/final-project-writeup.pdf) · [Presentation (PDF)](glp1-cancer-evidence-map/presentation/presentation-slides.pdf) · [Course copy](glp1-cancer-evidence-map)
 
 Which cancer types appear most often in research on GLP-1 receptor agonists, and how has the focus changed over time? Our team retrieved **2,420 PubMed records** and built an interactive map of **530 publications across 303 journals**. Of those publications, 294 appeared in 2024 or later.
 
-**Try it.** Select *Pancreatic cancer* under *Cancer type*. The project dataset contains 110 matching papers. Explore the yearly counts in *Trends*, then open *Data* to read the titles or download the filtered records. Papers can mention multiple cancer types. The counts measure research activity and cannot establish whether treatment changes cancer risk.
+**Try it.** Select *Pancreatic cancer* under *Cancer type*. The project dataset contains 110 matching papers. Explore the yearly counts in *Trends*, then open *Data* to read the titles. Use the sidebar to download filtered records. Papers can mention multiple cancer types. The counts measure research activity and cannot establish whether treatment changes cancer risk.
 
 **My contribution.** I built the filters, searchable article table, download feature and first-author affiliation map. I prototyped the app with simulated data, connected it to the final dataset and helped write the verification section of the report.
 
